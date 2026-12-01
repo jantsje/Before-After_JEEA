@@ -1,0 +1,54 @@
+{{ block title }}
+   Video Visualization Attention Check
+{{ endblock }}
+
+{{ block styles }}
+<style>
+    .video-block + .video-block {
+        margin-top: 1.5rem;
+    }
+</style>
+{{ endblock }}
+
+{{ block content }}
+
+<div class="card"><div class="card-body">
+    <p> You have now watched both videos. Please answer the short attention check below. After this page, you'll complete a short final survey about the decisions you made and how you felt while watching the videos.
+    </p>
+    <p>Please indicate whether each statement is true or false.</p>
+
+    {{ if tv_first }}
+        <!-- treatment video was watched first -->
+        <div class="video-block">
+            <p><b>In the {{ C.TV }}, there was...</b></p>
+            {{ formfield 'controlq1' }}
+            {{ formfield 'controlq2' }}
+            {{ formfield 'controlq3' }}
+        </div>
+        <div class="video-block">
+            <p><b>In the Grass Video, there was...</b></p>
+            {{ formfield 'controlq_presenter' }}
+            {{ formfield 'controlq_drawing' }}
+            {{ formfield 'controlq_woman' }}
+        </div>
+    {{ else }}
+        <!-- Grass Video was watched first -->
+        <div class="video-block">
+            <p><b>In the Grass Video, there was...</b></p>
+            {{ formfield 'controlq_presenter' }}
+            {{ formfield 'controlq_drawing' }}
+            {{ formfield 'controlq_woman' }}
+        </div>
+        <div class="video-block">
+            <p><b>In the {{ C.TV }}, there was...</b></p>
+            {{ formfield 'controlq1' }}
+            {{ formfield 'controlq2' }}
+            {{ formfield 'controlq3' }}
+        </div>
+    {{ endif }}
+</div></div>
+
+<br>
+<div style="text-align:center">{{ next_button }}</div>
+
+{{ endblock }}

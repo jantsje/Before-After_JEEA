@@ -1,0 +1,63 @@
+{{ block title }}Part 3: Final Survey - Emotions{{ endblock }}
+
+{{ block styles }}
+<link rel="stylesheet" href="{{ static 'slider.css' }}">
+{{ endblock }}
+
+{{ block content }}
+<p>We now ask how you felt while watching each of the two videos. Donating means choosing Option B (you: £1, charity: £8).</p>
+
+{{ for v in videos }}
+
+<div class="card" style="margin-bottom: 1.5rem;">
+    <div class="card-body">
+
+        <h5>The {{ v.position }} video: <b>{{ v.name }}</b></h5>
+        <p>How intensely did you experience each emotion while watching the <b>{{ v.name }}</b>?</p>
+
+        <div style="overflow-x:auto;">
+        <table class="table table-striped">
+            <tr>
+                <th></th>
+                <th style="text-align:center;">Very weak</th>
+                <th style="text-align:center;">Mild</th>
+                <th style="text-align:center;">Moderate</th>
+                <th style="text-align:center;">High</th>
+                <th style="text-align:center;">Very high</th>
+            </tr>
+            {{ for r in v.rows }}
+            <tr>
+                <th>{{ r.label }}</th>
+                <td style="text-align:center;"><input type="radio" class="form-check-input" name="{{ r.field }}" value="1" required></td>
+                <td style="text-align:center;"><input type="radio" class="form-check-input" name="{{ r.field }}" value="2"></td>
+                <td style="text-align:center;"><input type="radio" class="form-check-input" name="{{ r.field }}" value="3"></td>
+                <td style="text-align:center;"><input type="radio" class="form-check-input" name="{{ r.field }}" value="4"></td>
+                <td style="text-align:center;"><input type="radio" class="form-check-input" name="{{ r.field }}" value="5"></td>
+            </tr>
+            {{ endfor }}
+        </table>
+        </div>
+
+        <div class="slider-q">
+            <label class="col-form-label">While watching the <b>{{ v.name }}</b>, how <b>tempted to donate</b> did you feel?</label>
+            <div class="slider-row">
+                <span class="end">0<br>Not at all</span>
+                <input type="range" class="survey-slider untouched" min="0" max="100" step="1" value="50" data-field="{{ v.donate }}">
+                <span class="end">100<br>Very much</span>
+            </div>
+            <div class="slider-value" id="value_{{ v.donate }}">Click on the scale to give your answer.</div>
+            <div class="slider-missing" id="missing_{{ v.donate }}">Please give an answer to this question.</div>
+            <input type="hidden" name="{{ v.donate }}" id="hidden_{{ v.donate }}">
+        </div>
+
+    </div>
+</div>
+{{ endfor }}
+
+<div class="next-right">{{ next_button }}</div>
+
+{{ endblock }}
+
+{{ block scripts }}
+<script src="{{ static 'slider.js' }}"></script>
+{{ endblock }}

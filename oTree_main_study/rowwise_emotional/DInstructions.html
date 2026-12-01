@@ -1,0 +1,213 @@
+{{ block title }}
+{{ endblock }}
+
+{{ block styles }}
+<style>
+    /* ---- timelines (Instructions 2/2) ---- */
+    .timeline {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 15px 0;
+    }
+    .timeline-label {
+        width: 210px;
+    }
+    .timeline-label .opt {
+        font-weight: bold;
+        font-size: 1.1em;
+    }
+    /* video names in the list, coloured like the timeline boxes */
+    .tag {
+        padding: 1px 7px;
+        border-radius: 4px;
+        font-weight: bold;
+    }
+    .step {
+        padding: 10px 14px;
+        border-radius: 6px;
+        text-align: center;
+        min-width: 150px;
+    }
+    .step-alt     { background-color: #E3E8EE; border: 1px solid #9AA5B1; }
+    .step-charity { background-color: #D6EAF3; border: 1px solid #008CBA; }
+    .step-choice  { background-color: #ffffff; border: 1px dashed #6c757d; font-style: italic; }
+    .arrow { font-size: 20px; color: #6c757d; }
+
+    .pay-box {
+        border: 1px solid #008CBA;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 1rem;
+        background-color: #F4F8FA;
+    }
+    .pay-box ul { margin-bottom: 0.5rem; }
+    /* ---- comprehension dropdowns: stay inside the card ---- */
+    #screen_part2_questions select {
+        width: 100% !important;
+        max-width: 100%;
+    }
+
+    /* ---- Back (left) and Next (right) on one line ---- */
+    .nav-buttons {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .nav-buttons > *, .nav-buttons button {
+        margin: 0 !important;
+    }
+</style>
+{{ endblock }}
+
+{{ block content }}
+
+<!-- =================== Screen 1: Part 2 Instructions 1/2 (options A and B) =================== -->
+<div id="screen_part2_instr">
+    <h2>Part 2: Instructions 1/2</h2>
+
+    <div class="card"><div class="card-body">
+        <div class="pay-box">
+            <p><b>Payment of Part 2.</b> At the end of the study, the computer randomly selects <b>1 in 5
+            participants</b> for payment. This is the same draw that determines whether you obtain the &pound;5 from Part 1.</p>
+            <ul>
+                <li><b>If you are selected</b>, all your decisions in Part 2 are paid out exactly as you make them.</li>
+                <li><b>If you are not selected</b>, you receive your participation fee.</li>
+            </ul>
+            <p style="margin-bottom:0;">Since you do not know whether you will be selected, it is in your
+            best interest to make every decision as if it will be paid out.</p>
+        </div>
+
+        <p>In this part you will have to make a choice between two options. The options have consequences for your
+        earnings and for the earnings of the charity "Save the Children".</p>
+
+        <ul>
+            <li><b>Option A</b>: you keep the &pound;5 earned in Part 1 and no donation is made to "Save the Children".</li>
+            <li><b>Option B</b>: you keep &pound;1 from your earnings in Part 1 and &pound;8 are donated to "Save the Children".</li>
+        </ul>
+
+        <p>From now on, we refer to choosing Option B as the <b>"donation"</b>, and to your choice between Option A and Option B as your <b>"donation choice"</b>.</p>
+
+        <p>After the study, we will send proof of the donations to all participants via Prolific. Under the terms of our Ethical Approval, we cannot
+        deceive participants: all payments, including the donations, are made exactly as described.</p>
+    </div></div>
+
+    <br>
+    <div class="nav-buttons">
+        <span></span>
+        <button type="button" class="btn btn-primary" onclick="show('screen_part2_videos')">Next</button>
+    </div>
+</div>
+
+<!-- =================== Screen 2: Part 2 Instructions 2/2 (videos and orders) =================== -->
+<div id="screen_part2_videos" style="display:none;">
+    <h2>Part 2: Instructions 2/2</h2>
+
+    <div class="card"><div class="card-body">
+
+        <p>Apart from making your choice between <b>Option A</b> (you: £5, charity: £0) and <b>Option B</b>
+        (you: £1, charity: £8), in this part you will also <b>watch two short videos</b>, and you need to
+        <b>decide in which order</b> you watch them.</p>
+
+        <p><b>The two videos you will watch are of similar length:</b></p>
+
+        <ul>
+            <li><span class="tag step-charity">{{ C.TV }}</span> {{ C.TV_DESCRIPTION }}</li>
+            <li><span class="tag step-alt">{{ C.ALT }}</span> a video that describes how grass grows, and which factors affect its growth.</li>
+        </ul>
+
+        <p>You will make your donation choice in between the two videos.</p>
+
+        <p style="margin-top: 2rem;"><b>The two possible orders in which you can choose to watch them are:</b></p>
+
+              <!-- Position of the two orders is randomized: mpl_option1 = 'AltEmot' -> Grass first is Option 1 -->
+        {{ if opt1_alt }}
+        <div class="timeline">
+            <div class="timeline-label"><span class="opt">Option 1</span><br>{{ label_1 }}</div>
+            <div class="step step-alt">Grass Video</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-choice">Your donation choice: A or B</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-charity">{{ C.TV }}</div>
+        </div>
+
+        <div class="timeline">
+            <div class="timeline-label"><span class="opt">Option 2</span><br>{{ label_2 }}</div>
+            <div class="step step-charity">{{ C.TV }}</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-choice">Your donation choice: A or B</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-alt">Grass Video</div>
+        </div>
+        {{ else }}
+        <div class="timeline">
+            <div class="timeline-label"><span class="opt">Option 1</span><br>{{ label_1 }}</div>
+            <div class="step step-charity">{{ C.TV }}</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-choice">Your donation choice: A or B</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-alt">Grass Video</div>
+        </div>
+
+        <div class="timeline">
+            <div class="timeline-label"><span class="opt">Option 2</span><br>{{ label_2 }}</div>
+            <div class="step step-alt">Grass Video</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-choice">Your donation choice: A or B</div>
+            <span class="arrow">&rarr;</span>
+            <div class="step step-charity">{{ C.TV }}</div>
+        </div>
+        {{ endif }}
+
+    </div></div>
+
+    <br>
+    <div class="nav-buttons">
+        <button type="button" class="btn btn-primary" onclick="show('screen_part2_instr')">Back</button>
+        <button type="button" class="btn btn-primary" onclick="show('screen_part2_questions')">Next</button>
+    </div>
+</div>
+
+<!-- =================== Screen 3: Part 2 comprehension check =================== -->
+<div id="screen_part2_questions" style="display:none;">
+    <h2>Part 2: Comprehension Check</h2>
+
+    <div class="card"><div class="card-body">
+        <p>To make sure everything is clear, please answer the following questions correctly before proceeding.
+        You can press "Back" to read the instructions again.</p>
+
+        {{ formfield 'q1A' }}
+        {{ formfield 'q1B' }}
+        {{ formfield 'q2_when' }}
+        {{ formfield 'q3_avoid' }}
+        {{ formfield 'q4_videos' }}
+    </div></div>
+
+    <br>
+    <div class="nav-buttons">
+        <button type="button" class="btn btn-primary" onclick="show('screen_part2_videos')">Back</button>
+        {{ next_button }}
+    </div>
+</div>
+
+{{ endblock }}
+
+{{ block scripts }}
+<script>
+    var screens = ['screen_part2_instr', 'screen_part2_videos', 'screen_part2_questions'];
+
+    // Show one screen, hide the others
+    function show(id) {
+        screens.forEach(function (s) {
+            document.getElementById(s).style.display = (s === id) ? 'block' : 'none';
+        });
+        window.scrollTo(0, 0);
+    }
+
+    // If oTree sent the page back with an error (wrong answers), go straight to the questions
+    if (document.querySelector('.otree-form-errors')) {
+        show('screen_part2_questions');
+    }
+</script>
+{{ endblock }}

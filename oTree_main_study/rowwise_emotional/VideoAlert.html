@@ -1,0 +1,15 @@
+{{ block title }}
+{{ endblock }}
+
+{{ block content }}
+
+<div class="alert alert-warning text-center lead">
+    <h4>On the next page you will watch the {{ position }} video: the {{ name }}.</h4>
+    <p>{{ next_step }}</p>
+    <p>After both videos, we will ask you a few questions about them, so please watch carefully.</p>
+    <p>On the next page, click the <b>Start</b> button to begin the video. A <b>Next</b> button will appear when the video has ended.</p>
+</div>
+
+<div style="text-align:center">{{ next_button }}</div>
+
+{{ endblock }}

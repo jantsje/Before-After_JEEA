@@ -1,0 +1,49 @@
+{{ block title }}
+    Payment
+{{ endblock }}
+
+{{ block content }}
+
+<div class="card"><div class="card-body">
+
+    <!-- All payments in Part 2 depend on one draw (payment_number = 1 with a chance of 1 in 5) -->
+    {{ if player.payment_number == 1 }}
+        <p><b>You have been selected for payment of Part 2.</b>
+        {{ if player.task1 == "A" }}
+            You chose Option A, thus you get <b>{{ payment_text }}</b> and Save the Children will get &pound;0.
+        {{ else }}
+            You chose Option B, thus you get <b>{{ payment_text }}</b> and Save the Children will get &pound;8.
+        {{ endif }}
+        </p>
+
+        {{ if has_bonus }}
+            <p>From the decision table (decision {{ player.paid_row }}), you receive a bonus of <b>{{ bonus_text }}</b>.</p>
+        {{ else }}
+            <p>In the decision of the decision table that was selected (decision {{ player.paid_row }}), there was no bonus.</p>
+        {{ endif }}
+
+        <p>In total, you receive <b>{{ total_text }}</b> in addition to your participation fee.</p>
+
+        <p>In addition, you receive {{ belief_pence }} pence for each accurate guess about other participants (within
+        &plusmn;{{ C.BELIEF_TOL }} of the actually observed proportions), calculated after everybody has completed the study.</p>
+    {{ else }}
+        <p><b>You have not been selected for payment of Part 2.</b> You receive your participation fee; there are no
+        further payments, and no donation is made on your behalf.</p>
+    {{ endif }}
+
+</div></div>
+
+<br>
+<div style="text-align:center">
+    <button type="button" class="btn btn-primary btn-lg" onclick="completed()">Back to Prolific</button>
+</div>
+
+{{ endblock }}
+
+{{ block scripts }}
+<script>
+    function completed() {
+        window.location.href = js_vars.completionlink;
+    }
+</script>
+{{ endblock }}

@@ -1,0 +1,5 @@
+otree==5.11.5  # oTree 6 needs Python >=3.10 and is a new major version; keep 5.x
+psycopg2>=2.8.4
+sentry-sdk==0.7.9
+Pillow
+requests

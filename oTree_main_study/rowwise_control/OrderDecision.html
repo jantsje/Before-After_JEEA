@@ -1,0 +1,424 @@
+{{ block title }}
+{{ endblock }}
+
+{{ block styles }}
+<style>
+    .mpl-table thead th {
+        background-color: #008CBA;
+        color: white;
+    }
+    .mpl-table input[type="radio"] {
+        accent-color: #008CBA;
+        transform: scale(1.4);
+        margin: 0 4px;
+        cursor: pointer;
+    }
+    .mpl-table tr.no-bonus td {
+        font-style: italic;
+    }
+    /* rows that are not open yet */
+    .mpl-table tr.locked td {
+        color: #adb5bd;
+        background-color: #f1f3f5 !important;
+    }
+    .mpl-table tr.locked input[type="radio"] {
+        cursor: not-allowed;
+        opacity: 0.4;
+    }
+    /* the row to fill in now */
+    .mpl-table tr.current td {
+        background-color: #FFF8EC !important;
+    }
+    .mpl-table tr.current td:first-child {
+        border-left: 4px solid #F0AD4E;
+        font-weight: bold;
+    }
+    /* decisions that are inconsistent with each other */
+    .mpl-table tr.changed td {
+        background-color: #FFF3CD !important;
+    }
+    .msg-missing {
+        color: #dc3545;
+        display: none;
+    }
+    .nav-buttons {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    /* ---- pop-up ---- */
+    #popup_bg {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 1000;
+        padding: 16px;
+        overflow-y: auto;
+    }
+    #popup {
+        background: white;
+        max-width: 560px;
+        margin: 8vh auto;
+        border-radius: 10px;
+        padding: 20px 24px;
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.3);
+    }
+    #popup h4 {
+        margin-top: 0;
+    }
+    #popup .popup-buttons {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+    }
+</style>
+{{ endblock }}
+
+{{ block content }}
+
+<div class="alert alert-success" id="comp_ok">You have answered the comprehension questions correctly.</div>
+
+<h2>Video Order Decision</h2>
+
+<div class="card"><div class="card-body">
+    <p>Please fill in the table <b>row by row</b>, starting with decision 1. Each decision opens once you have made
+    the one above it. One decision will be selected at random and implemented; bonuses are paid if you are selected
+    for payment.</p>
+
+    <table class="table table-striped mpl-table">
+        <thead>
+            <tr>
+                <th>Decision</th>
+                <th>Option 1</th>
+                <th style="text-align:center;">Your choice</th>
+                <th>Option 2</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{ for row in rows }}
+            <tr id="row_{{ row.row }}" {{ if row.row == 6 }}class="no-bonus"{{ endif }}>
+                <td>{{ row.row }}</td>
+                <td>{{ row.option_1 }}</td>
+                <td style="text-align:center; white-space:nowrap;">
+                    <label><input type="radio" name="{{ row.field }}" value="1" data-row="{{ row.row }}"> 1</label>
+                    &nbsp;&nbsp;
+                    <label><input type="radio" name="{{ row.field }}" value="2" data-row="{{ row.row }}"> 2</label>
+                </td>
+                <td>{{ row.option_2 }}</td>
+            </tr>
+            {{ endfor }}
+        </tbody>
+    </table>
+    <p class="msg-missing" id="missing_rows"></p>
+    {{ formfield_errors 'choice_1' }}
+</div></div>
+
+<br>
+<div class="nav-buttons">
+    <span></span>
+    <button type="button" class="btn btn-primary" onclick="listNext()">Next</button>
+</div>
+
+<button type="submit" id="submit_anyway" style="display:none;"></button>
+
+<!-- Pop-up (filled in by the script) -->
+<div id="popup_bg">
+    <div id="popup" role="dialog" aria-modal="true" aria-labelledby="popup_title">
+        <h4 id="popup_title"></h4>
+        <div id="popup_body"></div>
+        <div class="popup-buttons" id="popup_buttons"></div>
+    </div>
+</div>
+
+<!-- Filled in by the script -->
+<input type="hidden" name="n_backswitch_warnings" id="n_backswitch_warnings" value="0">
+<input type="hidden" name="n_backswitch_kept" id="n_backswitch_kept" value="0">
+<input type="hidden" name="n_inconsistent_warnings" id="n_inconsistent_warnings" value="0">
+<input type="hidden" name="indifferent" id="indifferent" value="">
+
+{{ endblock }}
+
+{{ block scripts }}
+<script>
+    var N = js_vars.num_rows;
+    var form = document.getElementById('form') || document.querySelector('form');
+    var firstSent = false;
+    var allowSubmit = false;
+    var opened = 1;             // highest decision that is open (decisions 1 .. opened can be filled in)
+
+    // ---------------- helpers ----------------
+    function q(s) { return '“' + s + '”'; }   // “quoted label”
+    function getTable() {
+        var t = [];
+        for (var r = 1; r <= N; r++) {
+            var el = document.querySelector('input[name="choice_' + r + '"]:checked');
+            t.push(el ? parseInt(el.value) : null);
+        }
+        return t;
+    }
+    function setRow(r, v) {
+        document.querySelectorAll('input[name="choice_' + r + '"]').forEach(function (el) {
+            el.checked = (v !== null && parseInt(el.value) === v);
+        });
+    }
+    // Decisions r where Option 2 is chosen and Option 1 in decision r + 1 (a switch back). A complete table is
+    // consistent (at most one switch, from Option 1 to Option 2) if there are none.
+    function backSwitches(t) {
+        var out = [];
+        for (var i = 0; i < N - 1; i++) { if (t[i] === 2 && t[i + 1] === 1) out.push(i + 1); }
+        return out;
+    }
+    function bonusText(r, opt) {
+        return (opt === 1 ? js_vars.bonus_1 : js_vars.bonus_2)[r - 1];
+    }
+    function bonusNum(r, opt) {
+        return (opt === 1 ? js_vars.bonus_1_num : js_vars.bonus_2_num)[r - 1];
+    }
+    function rowBonus(r, opt) {
+        return bonusNum(r, opt) > 0 ? ' + ' + bonusText(r, opt) : '';
+    }
+    function inc(id) {
+        var el = document.getElementById(id);
+        el.value = parseInt(el.value) + 1;
+    }
+
+    // Row colours: open or not, and the row to fill in now
+    function markRows() {
+        var t = getTable();
+        for (var r = 1; r <= N; r++) {
+            var tr = document.getElementById('row_' + r);
+            tr.classList.remove('locked', 'current', 'changed');
+            if (r > opened) tr.classList.add('locked');
+            else if (r === opened && t[r - 1] === null) tr.classList.add('current');
+        }
+    }
+
+    // ---------------- pop-up ----------------
+    function popup(title, html, buttons) {
+        document.getElementById('popup_title').textContent = title;
+        document.getElementById('popup_body').innerHTML = html;
+        var box = document.getElementById('popup_buttons');
+        box.innerHTML = '';
+        buttons.forEach(function (b) {
+            var el = document.createElement('button');
+            el.type = 'button';
+            el.className = 'btn ' + (b.primary ? 'btn-primary' : 'btn-outline-primary');
+            el.textContent = b.text;
+            el.addEventListener('click', function () {
+                document.getElementById('popup_bg').style.display = 'none';
+                b.action();
+            });
+            box.appendChild(el);
+        });
+        document.getElementById('popup_bg').style.display = 'block';
+        box.lastChild.focus();
+    }
+
+    // Short pop-up when decision r opens: how it differs from decision r - 1
+    function rowPopup(r) {
+        var L1 = q(js_vars.label[1]), L2 = q(js_vars.label[2]), text;
+        if (r <= 5) {
+            text = 'The bonus for ' + L1 + ' falls from ' + bonusText(r - 1, 1) + ' to ' + bonusText(r, 1) +
+                '. ' + L2 + ' still has no bonus.';
+        } else if (r === 6) {
+            text = 'Now <b>neither order</b> comes with a bonus.';
+        } else if (r === 7) {
+            text = 'Now ' + L2 + ' comes with a bonus of ' + bonusText(r, 2) + ', and ' + L1 + ' has none.';
+        } else {
+            text = 'The bonus for ' + L2 + ' rises from ' + bonusText(r - 1, 2) + ' to ' + bonusText(r, 2) +
+                '. ' + L1 + ' still has no bonus.';
+        }
+        popup('Decision ' + r, '<p>' + text + '</p>',
+            [{text: 'OK', primary: true, action: function () {
+                document.getElementById('row_' + r).scrollIntoView({behavior: 'smooth', block: 'center'});
+            }}]);
+    }
+
+    // Open the next decision after decision r has been made
+    function openNext(r) {
+        if (r === opened && opened < N) {
+            opened++;
+            markRows();
+            rowPopup(opened);
+        } else {
+            markRows();
+        }
+    }
+
+    // A switch back (Option 2 in decision b, Option 1 in decision b + 1), caused by the choice in decision r
+    function backSwitchPopup(r, b, before) {
+        inc('n_backswitch_warnings');
+        document.getElementById('row_' + b).classList.add('changed');
+        document.getElementById('row_' + (b + 1)).classList.add('changed');
+        popup('This choice looks inconsistent',
+            '<p>In decision ' + b + ' you chose <b>Option 2</b> (' + q(js_vars.label[2] + rowBonus(b, 2)) + ' over ' +
+            q(js_vars.label[1] + rowBonus(b, 1)) + '). In decision ' + (b + 1) + ', Option 2 is even more attractive (' +
+            q(js_vars.label[2] + rowBonus(b + 1, 2)) + ' over ' + q(js_vars.label[1] + rowBonus(b + 1, 1)) +
+            '), but you chose <b>Option 1</b>.</p>' +
+            '<p>Going down the table, Option 2 only becomes more attractive, so you would normally stick with Option 2 ' +
+            'once you have chosen it. Please consider changing this choice.</p>',
+            [{text: 'Keep my choice', primary: false, action: function () {
+                inc('n_backswitch_kept');
+                openNext(r);
+            }},
+             {text: 'Change my choice', primary: true, action: function () {
+                setRow(r, before);
+                markRows();
+            }}]);
+    }
+
+    // ---------------- clicks in the table ----------------
+    document.querySelectorAll('.mpl-table input[type="radio"][data-row]').forEach(function (el) {
+        var r = parseInt(el.dataset.row);
+        var before = null;
+        // Decisions that are not open yet cannot be chosen
+        el.addEventListener('click', function (e) {
+            if (r > opened) {
+                e.preventDefault();
+                popup('Please fill in the table row by row',
+                    '<p>Please first make decision ' + opened + '. The decisions below it open one at a time.</p>',
+                    [{text: 'OK', primary: true, action: function () {
+                        document.getElementById('row_' + opened).scrollIntoView({behavior: 'smooth', block: 'center'});
+                    }}]);
+            }
+        });
+        // Remember the choice in this decision before the click (to undo an inconsistent change)
+        el.closest('td').addEventListener('mousedown', function () { before = getTable()[r - 1]; }, true);
+        el.addEventListener('keydown', function () { before = getTable()[r - 1]; });
+        el.addEventListener('change', function () {
+            document.getElementById('missing_rows').style.display = 'none';
+            var t = getTable();
+            var bad = backSwitches(t).filter(function (b) { return b === r - 1 || b === r; });
+            if (bad.length > 0) {
+                markRows();
+                backSwitchPopup(r, bad[0], before);
+            } else {
+                openNext(r);
+            }
+        });
+    });
+
+    // ---------------- Next ----------------
+    function listNext() {
+        var t = getTable(), missing = [];
+        t.forEach(function (v, i) { if (v === null) missing.push(i + 1); });
+        if (missing.length > 0) {
+            var m = document.getElementById('missing_rows');
+            m.textContent = 'Please make a choice in every decision (still missing: ' + missing.join(', ') + ').';
+            m.style.display = 'block';
+            return;
+        }
+        if (!firstSent) {
+            liveSend({type: 'submitted', table: t.join('')});
+            firstSent = true;
+        }
+        var back = backSwitches(t);
+        if (back.length > 0) {
+            inconsistentPopup(t, back);
+            return;
+        }
+        confirmPopup(t);
+    }
+
+    // More than one switch: warn, and let the participant revise or submit the table as it is
+    function inconsistentPopup(t, back) {
+        inc('n_inconsistent_warnings');
+        var r = back[0];
+        markRows();
+        back.forEach(function (b) {
+            document.getElementById('row_' + b).classList.add('changed');
+            document.getElementById('row_' + (b + 1)).classList.add('changed');
+        });
+        popup('Your choices look inconsistent',
+            '<p>Going down the table, Option 2 only becomes more attractive and Option 1 only becomes less attractive. ' +
+            'So if you choose Option 2 in one decision, you would normally also choose Option 2 in all decisions ' +
+            'below it.</p>' +
+            '<p>In your table, you chose <b>Option 2 in decision ' + r + '</b> (' + q(js_vars.label[2] + rowBonus(r, 2)) +
+            ' over ' + q(js_vars.label[1] + rowBonus(r, 1)) + '), but <b>Option 1 in decision ' + (r + 1) + '</b> (' +
+            q(js_vars.label[1] + rowBonus(r + 1, 1)) + ' over ' + q(js_vars.label[2] + rowBonus(r + 1, 2)) + '), ' +
+            'where Option 2 is even more attractive.' +
+            (back.length > 1 ? ' The decisions concerned are highlighted in yellow.' : ' These two decisions are highlighted in yellow.') +
+            '</p>' +
+            '<p>Please consider revising your choices. If this is really what you want, you can also submit the table as it is.</p>',
+            [{text: 'Submit as it is', primary: false, action: function () {
+                allowSubmit = true;
+                document.getElementById('submit_anyway').click();
+            }},
+             {text: 'Revise my choices', primary: true, action: function () {}}]);
+    }
+
+    // Consistent table: one sentence with the preferred order and how much it is worth; confirm or revise.
+    // A table that takes every bonus (single switch at decision 6 or 7) is also consistent with no preference:
+    // then ask whether the participant is indifferent or has a slight preference for the order chosen in decision 6.
+    function confirmPopup(t) {
+        var revise = {text: 'Revise my choices', primary: false, action: function () { liveSend({type: 'revise'}); }};
+        function submitWith(v) {
+            return function () {
+                document.getElementById('indifferent').value = v;
+                allowSubmit = true;
+                document.getElementById('submit_anyway').click();
+            };
+        }
+        if (switchIndex(t) === 1) {
+            var X = js_vars.video_first[t[5]];
+            popup('Please confirm your choices',
+                '<p>' + restatement(t) + '</p>' +
+                '<p>These choices are consistent with <b>no preference</b>. Are you indeed indifferent, or do you have a ' +
+                'slight preference for watching the ' + X + ' first?</p>',
+                [revise,
+                 {text: 'Slight preference for the ' + X + ' first', primary: false, action: submitWith('2')},
+                 {text: 'I am indifferent', primary: true, action: submitWith('1')}]);
+            return;
+        }
+        popup('Please confirm your choices',
+            '<p>' + restatement(t) + '</p>',
+            [revise, {text: 'Yes, this is correct', primary: true, action: submitWith('')}]);
+    }
+    // 1-5: k-th bonus at which the order not chosen in decision 6 is chosen; 6 = never (consistent tables only)
+    function switchIndex(t) {
+        var n1 = t.filter(function (v) { return v === 1; }).length;
+        return (t[5] === 1) ? n1 - 5 : 6 - n1;
+    }
+
+    function restatement(t) {
+        var p = t[5];                                          // choice in decision 6 = preferred order
+        var k = switchIndex(t);
+        var P = js_vars.video_first[p], b = js_vars.bonuses;
+        if (k === 1) {
+            return 'You prefer to watch the ' + P + ' first, but you would not give up even the smallest bonus (' +
+                b[0] + ') to do so.';
+        }
+        if (k <= 5) {
+            return 'You prefer to watch the ' + P + ' first, and you would give up a bonus of up to ' + b[k - 2] +
+                ' (but not ' + b[k - 1] + ') to do so.';
+        }
+        return 'You prefer to watch the ' + P + ' first, and you would give up even a bonus of ' + b[4] + ' to do so.';
+    }
+
+    // Only "Yes, this is correct" (or "Submit as it is") submits the page, not e.g. the Enter key
+    form.addEventListener('submit', function (e) {
+        if (!allowSubmit) {
+            e.preventDefault();
+            setTimeout(function () {
+                document.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+            }, 100);
+        }
+    });
+
+    // After a server-side error, the table comes back filled in: open every decision up to the first empty one
+    (function () {
+        var t = getTable();
+        while (opened < N && t[opened - 1] !== null) opened++;
+        markRows();
+    })();
+
+    if (document.querySelector('.otree-form-errors')) {
+        document.getElementById('comp_ok').style.display = 'none';
+    }
+</script>
+{{ endblock }}

@@ -1,0 +1,63 @@
+{% extends "global/Page.html" %}
+{% load staticfiles otree_tags %}
+
+
+{{block styles }}
+<style>
+.center {
+  text-align: center;
+}
+</style>
+{{ endblock }}
+
+
+    {% block scripts %}
+
+{% endblock %}
+
+{% block title %}
+
+{% endblock %}
+
+
+{% block content %}
+                    <p> Finally, a few questions about your experience with charities. Afterwards, the study ends and you will see your payment.</p>
+
+    <div class="card">
+
+
+        <div class="card-body">
+            {{form.knowstc.label}}
+            {{form.knowstc}}
+            <br>
+            <br>
+
+     <table>
+    <tr>
+
+        <th>
+        </th>
+    </tr>
+<tr>
+    <br>
+            {{form.charityq.label}}
+    <br>
+    <br>
+
+    {{ for choice in form.charityq }}
+
+    {{ choice }}&nbsp &nbsp &nbsp &nbsp &nbsp &nbsp &nbsp &nbsp &nbsp &nbsp &nbsp &nbsp
+    {{ endfor }}
+    <br/>
+            Not at all &nbsp &nbsp &nbsp Only a little &nbsp &nbsp To some extent &nbsp &nbsp Rather much &nbsp &nbsp &nbsp &nbsp Very much
+
+</tr>
+
+             </table>
+          </div>
+    </div>
+<br>
+<br>
+<div class="center"> {{ next_button }}</div>
+
+{% endblock %}

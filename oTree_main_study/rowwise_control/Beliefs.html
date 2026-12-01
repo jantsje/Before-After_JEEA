@@ -1,0 +1,161 @@
+{{ block title }}
+{{ endblock }}
+
+{{ block styles }}
+<link rel="stylesheet" href="{{ static 'slider.css' }}">
+<style>
+
+    .belief-q {
+        margin-bottom: 1.25rem;
+    }
+    .belief-q input[type="number"] {
+        max-width: 160px;
+    }
+    .number-msg {
+        color: #dc3545;
+        font-size: 0.875em;
+        margin-top: 4px;
+        display: none;
+    }
+    .pay-box {
+        margin: 0 0 12px;
+        font-size: 0.875em;
+    }
+    /* small pill marking the questions that can earn a bonus */
+    .bonus-tag {
+        display: inline-block;
+        background-color: #FFF3CD;
+        color: #7A5B00;
+        border: 1px solid #E6C65C;
+        border-radius: 999px;
+        padding: 1px 9px;
+        margin-right: 6px;
+        font-size: 0.8em;
+        font-weight: bold;
+        white-space: nowrap;
+        vertical-align: 1px;
+    }
+    /* three question clusters (others' donations, each video), separated by light grey boxes */
+    .cluster {
+        background-color: #F1F3F5;
+        border-radius: 8px;
+        padding: 12px 16px 4px;
+        margin-bottom: 1rem;
+    }
+    .group-head { margin-bottom: 0.25rem; }
+    .sub-q { margin-bottom: 0.75rem; margin-left: 1.5rem; }
+    .nav-buttons {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .nav-buttons > *, .nav-buttons button {
+        margin: 0 !important;
+    }
+</style>
+{{ endblock }}
+
+{{ block content }}
+
+<h2>Your expectations</h2>
+
+<div class="card"><div class="card-body">
+
+    <p>Before you make your decisions on the order of the videos and the donation, we will ask you some questions.
+    Below, <b>donating</b> means choosing Option B.</p>
+
+    <!-- Cluster 1: beliefs about others, incentivized. Question text written here (not as field labels) so parts can be bold. -->
+    <div class="cluster">
+    <div class="belief-q">
+        <label class="col-form-label" for="id_belief_others_charity">
+            <span class="bonus-tag">£ Bonus</span>
+            Of 100 participants who <b>watch the {{ C.TV }} first</b>, how many do you think will donate?
+        </label>
+        <input type="number" class="form-control" name="belief_others_charity" id="id_belief_others_charity"
+               min="0" max="100" step="1" inputmode="numeric" required>
+        <div class="number-msg" id="msg_belief_others_charity">Please enter a whole number between 0 and 100.</div>
+        {{ formfield_errors 'belief_others_charity' }}
+    </div>
+
+    <div class="belief-q">
+        <label class="col-form-label" for="id_belief_others_alt">
+            <span class="bonus-tag">£ Bonus</span>
+            Of 100 participants who <b>watch the Grass Video first</b>, how many do you think will donate?
+        </label>
+        <input type="number" class="form-control" name="belief_others_alt" id="id_belief_others_alt"
+               min="0" max="100" step="1" inputmode="numeric" required>
+        <div class="number-msg" id="msg_belief_others_alt">Please enter a whole number between 0 and 100.</div>
+        {{ formfield_errors 'belief_others_alt' }}
+    </div>
+
+    <div class="pay-box">
+        <span class="bonus-tag">£ Bonus</span>
+        Guesses within &plusmn;{{ C.BELIEF_TOL }} of the actually observed proportion in this study (calculated when the study is complete) get a <b>{{ belief_pence }} pence</b> bonus in these questions, paid if you are selected for payment of Part 2.
+    </div>
+    </div>
+
+    <!-- Clusters 2-3, one per video: (a) likelihood of donating, (b) anticipated temptation. Not incentivized.
+         0-100 sliders, untouched until clicked -->
+    {{ for v in videos }}
+    <div class="cluster">
+        <p class="col-form-label group-head">If you <b>watch the {{ v.name }} first</b>:</p>
+        {{ for q in v.sliders }}
+        <div class="slider-q sub-q">
+            <label class="col-form-label">{{ q.letter }}) {{ q.text|safe }}</label>
+            <div class="slider-row">
+                <span class="end">0<br>{{ q.low }}</span>
+                <input type="range" class="survey-slider untouched" min="0" max="100" step="1" value="50" data-field="{{ q.field }}">
+                <span class="end">100<br>{{ q.high }}</span>
+            </div>
+            <div class="slider-value" id="value_{{ q.field }}">Click on the scale to give your answer.</div>
+            <div class="slider-missing" id="missing_{{ q.field }}">Please give an answer to this question.</div>
+            <input type="hidden" name="{{ q.field }}" id="hidden_{{ q.field }}">
+        </div>
+        {{ endfor }}
+    </div>
+    {{ endfor }}
+<input  style="opacity: 0"  id="honeypot" name="honeypot">
+
+</div></div>
+
+<br>
+<div class="nav-buttons">
+    <span></span>
+    {{ next_button }}
+</div>
+
+{{ endblock }}
+
+{{ block scripts }}
+<script>
+    // Guesses about others: only whole numbers from 0 to 100.
+    // Any key that is not a digit (letters, e, +, -, decimal point, ...) is blocked and a short message is shown.
+    document.querySelectorAll('.belief-q input[type="number"]').forEach(function (el) {
+        var msg = document.getElementById('msg_' + el.name);
+        var timer = null;
+        function valueOk() {
+            // empty, or digits only with a value of at most 100 (also catches pasted text)
+            return el.validity.valid && /^[0-9]*$/.test(el.value) && (el.value === '' || Number(el.value) <= 100);
+        }
+        function check() {
+            msg.style.display = valueOk() ? 'none' : 'block';
+        }
+        el.addEventListener('keydown', function (e) {
+            // let through control keys (Backspace, Tab, arrows, ...) and shortcuts (Ctrl/Cmd + C, V, ...)
+            if (e.key.length > 1 || e.ctrlKey || e.metaKey) return;
+            if (!/[0-9]/.test(e.key)) {
+                e.preventDefault();
+                msg.style.display = 'block';
+                // hide the warning again after a few seconds if what is in the box is fine
+                clearTimeout(timer);
+                timer = setTimeout(check, 2500);
+            }
+        });
+        el.addEventListener('input', check);
+        el.addEventListener('blur', check);
+    });
+</script>
+
+<!-- Sliders: same script as the Emotions page -->
+<script src="{{ static 'slider.js' }}"></script>
+{{ endblock }}
