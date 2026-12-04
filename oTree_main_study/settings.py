@@ -15,7 +15,7 @@ SESSION_CONFIGS = [
         target_control=200,
         min_correct=6,           # puzzles needed in Part 1 to continue
         part2_same_draw=True,    # all Part 2 payments depend on the same 1-in-5 draw
-        cc_code="FILL_IN_PROLIFIC_COMPLETION_CODE",
+        cc_code="CJVGHSFQ",
         error_code="FILL_IN_PROLIFIC_SCREENOUT_CODE",
     ),
     # Testing only: Part 2 without Part 1, same settings
